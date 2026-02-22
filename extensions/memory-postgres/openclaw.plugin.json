@@ -1,0 +1,14 @@
+{
+  "id": "memory-postgres",
+  "kind": "memory",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "connectionString": {
+        "type": "string",
+        "description": "PostgreSQL connection string (or set DATABASE_URL env var)"
+      }
+    }
+  }
+}

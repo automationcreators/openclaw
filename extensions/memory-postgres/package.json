@@ -1,0 +1,22 @@
+{
+  "name": "@openclaw/memory-postgres",
+  "version": "2026.2.19",
+  "private": true,
+  "description": "OpenClaw PostgreSQL-backed memory plugin with pgvector search",
+  "type": "module",
+  "dependencies": {
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0",
+    "openclaw": "workspace:*"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.1.26"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

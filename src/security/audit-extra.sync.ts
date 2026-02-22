@@ -399,6 +399,42 @@ export function collectSecretsInConfigFindings(cfg: OpenClawConfig): SecurityAud
     });
   }
 
+  // Check for OpenRouter API key leaked in config
+  const providers = cfg.models?.providers ?? {};
+  const openrouterProvider = providers.openrouter ?? providers["open-router"];
+  if (openrouterProvider) {
+    const apiKey = typeof openrouterProvider.apiKey === "string" ? openrouterProvider.apiKey.trim() : "";
+    if (apiKey && !looksLikeEnvRef(apiKey) && apiKey.startsWith("sk-or-")) {
+      findings.push({
+        checkId: "config.secrets.openrouter_key_in_config",
+        severity: "critical",
+        title: "OpenRouter API key is stored in config",
+        detail:
+          "models.providers.openrouter.apiKey contains what looks like a raw API key. Move it to OPENROUTER_API_KEY env var.",
+        remediation:
+          'Set apiKey to "OPENROUTER_API_KEY" (env var name) instead of the raw key value.',
+      });
+    }
+  }
+
+  // Check for database credentials leaked in config
+  const envVars = cfg.env?.vars ?? {};
+  for (const [key, value] of Object.entries(envVars)) {
+    if (
+      key.includes("DATABASE") &&
+      typeof value === "string" &&
+      (value.includes("postgresql://") || value.includes("postgres://"))
+    ) {
+      findings.push({
+        checkId: "config.secrets.database_url_in_config",
+        severity: "critical",
+        title: "Database connection string is stored in config",
+        detail: `env.vars.${key} contains what looks like a database URL with credentials. Use environment variables for secrets.`,
+        remediation: `Remove ${key} from openclaw.json env.vars and set it as an OS environment variable.`,
+      });
+    }
+  }
+
   return findings;
 }
 

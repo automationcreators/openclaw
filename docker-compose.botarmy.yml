@@ -1,0 +1,180 @@
+# Bot Army Docker Compose
+# Production deployment with gateway + per-bot sandbox containers + PostgreSQL
+#
+# Usage:
+#   cp .env.botarmy.example .env
+#   # Edit .env with your actual values
+#   docker compose -f docker-compose.botarmy.yml up -d
+
+services:
+  # PostgreSQL database with pgvector
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: botarmy
+      POSTGRES_USER: ${POSTGRES_USER:-botarmy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    networks:
+      - botarmy-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-botarmy} -d botarmy"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Main gateway - orchestrates all bots
+  openclaw-gateway:
+    image: ${OPENCLAW_IMAGE:-openclaw:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HOME: /home/node
+      TERM: xterm-256color
+      # Gateway auth
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}
+      # LLM Providers
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # PostgreSQL
+      DATABASE_URL: postgresql://${POSTGRES_USER:-botarmy}:${POSTGRES_PASSWORD}@postgres:5432/botarmy
+      # Telegram
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      # Gmail (optional)
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
+    volumes:
+      - openclaw-config:/home/node/.openclaw
+      - openclaw-workspace:/home/node/.openclaw/workspace
+    ports:
+      - "${OPENCLAW_GATEWAY_PORT:-18789}:18789"
+      - "${OPENCLAW_BRIDGE_PORT:-18790}:18790"
+    init: true
+    restart: unless-stopped
+    command:
+      [
+        "node",
+        "dist/index.js",
+        "gateway",
+        "--bind",
+        "${OPENCLAW_GATEWAY_BIND:-loopback}",
+        "--port",
+        "18789",
+      ]
+    networks:
+      - botarmy-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:18789/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # YouTube Research Bot sandbox
+  sandbox-youtube-research:
+    image: ${OPENCLAW_SANDBOX_IMAGE:-openclaw-sandbox:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AGENT_ID: youtube-research
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-botarmy}:${POSTGRES_PASSWORD}@postgres:5432/botarmy
+    volumes:
+      - youtube-workspace:/workspace
+    networks:
+      - botarmy-net
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  # Email Manager Bot sandbox
+  sandbox-email-manager:
+    image: ${OPENCLAW_SANDBOX_IMAGE:-openclaw-sandbox:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AGENT_ID: email-manager
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-botarmy}:${POSTGRES_PASSWORD}@postgres:5432/botarmy
+    volumes:
+      - email-workspace:/workspace
+    networks:
+      - botarmy-net
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  # Content Creator Bot sandbox
+  sandbox-content-creator:
+    image: ${OPENCLAW_SANDBOX_IMAGE:-openclaw-sandbox:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AGENT_ID: content-creator
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-botarmy}:${POSTGRES_PASSWORD}@postgres:5432/botarmy
+    volumes:
+      - content-workspace:/workspace
+    networks:
+      - botarmy-net
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  # Competitor Analyst Bot sandbox
+  sandbox-competitor-analyst:
+    image: ${OPENCLAW_SANDBOX_IMAGE:-openclaw-sandbox:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AGENT_ID: competitor-analyst
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-botarmy}:${POSTGRES_PASSWORD}@postgres:5432/botarmy
+    volumes:
+      - competitor-workspace:/workspace
+    networks:
+      - botarmy-net
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:
+  openclaw-config:
+  openclaw-workspace:
+  youtube-workspace:
+  email-workspace:
+  content-workspace:
+  competitor-workspace:
+
+networks:
+  botarmy-net:
+    driver: bridge
+    internal: false

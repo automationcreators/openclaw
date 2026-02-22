@@ -150,6 +150,27 @@ const NVIDIA_DEFAULT_COST = {
   cacheWrite: 0,
 };
 
+// OpenRouter - universal LLM gateway with free and paid models
+const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+const OPENROUTER_FREE_COST = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+};
+const OPENROUTER_DEEPSEEK_COST = {
+  input: 0.27,
+  output: 1.1,
+  cacheRead: 0.07,
+  cacheWrite: 0.27,
+};
+const OPENROUTER_CLAUDE_SONNET_COST = {
+  input: 3,
+  output: 15,
+  cacheRead: 0.3,
+  cacheWrite: 3.75,
+};
+
 interface OllamaModel {
   name: string;
   modified_at: string;
@@ -656,6 +677,81 @@ export function buildNvidiaProvider(): ProviderConfig {
   };
 }
 
+export function buildOpenRouterProvider(): ProviderConfig {
+  return {
+    baseUrl: OPENROUTER_BASE_URL,
+    api: "openai-completions",
+    models: [
+      // Tier 1: Free models
+      {
+        id: "openrouter/free",
+        name: "OpenRouter Free (auto-select best free model)",
+        reasoning: false,
+        input: ["text"],
+        cost: OPENROUTER_FREE_COST,
+        contextWindow: 131072,
+        maxTokens: 8192,
+      },
+      {
+        id: "meta-llama/llama-3.3-70b-instruct:free",
+        name: "Llama 3.3 70B Instruct (Free)",
+        reasoning: false,
+        input: ["text"],
+        cost: OPENROUTER_FREE_COST,
+        contextWindow: 131072,
+        maxTokens: 8192,
+      },
+      {
+        id: "deepseek/deepseek-r1:free",
+        name: "DeepSeek R1 (Free)",
+        reasoning: true,
+        input: ["text"],
+        cost: OPENROUTER_FREE_COST,
+        contextWindow: 163840,
+        maxTokens: 8192,
+      },
+      {
+        id: "qwen/qwen3-235b-a22b:free",
+        name: "Qwen 3 235B (Free)",
+        reasoning: true,
+        input: ["text"],
+        cost: OPENROUTER_FREE_COST,
+        contextWindow: 40960,
+        maxTokens: 8192,
+      },
+      {
+        id: "google/gemma-3-27b-it:free",
+        name: "Gemma 3 27B (Free)",
+        reasoning: false,
+        input: ["text", "image"],
+        cost: OPENROUTER_FREE_COST,
+        contextWindow: 131072,
+        maxTokens: 8192,
+      },
+      // Tier 2: Cheap models
+      {
+        id: "deepseek/deepseek-chat-v3-0324",
+        name: "DeepSeek V3 (Cheap)",
+        reasoning: false,
+        input: ["text"],
+        cost: OPENROUTER_DEEPSEEK_COST,
+        contextWindow: 131072,
+        maxTokens: 8192,
+      },
+      // Tier 3: Premium models
+      {
+        id: "anthropic/claude-sonnet-4",
+        name: "Claude Sonnet 4 (Premium)",
+        reasoning: false,
+        input: ["text", "image"],
+        cost: OPENROUTER_CLAUDE_SONNET_COST,
+        contextWindow: 200000,
+        maxTokens: 8192,
+      },
+    ],
+  };
+}
+
 export async function resolveImplicitProviders(params: {
   agentDir: string;
   explicitProviders?: Record<string, ProviderConfig> | null;
@@ -805,6 +901,13 @@ export async function resolveImplicitProviders(params: {
     resolveApiKeyFromProfiles({ provider: "nvidia", store: authStore });
   if (nvidiaKey) {
     providers.nvidia = { ...buildNvidiaProvider(), apiKey: nvidiaKey };
+  }
+
+  const openrouterKey =
+    resolveEnvApiKeyVarName("openrouter") ??
+    resolveApiKeyFromProfiles({ provider: "openrouter", store: authStore });
+  if (openrouterKey) {
+    providers.openrouter = { ...buildOpenRouterProvider(), apiKey: openrouterKey };
   }
 
   return providers;

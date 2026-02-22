@@ -1,0 +1,256 @@
+{
+  "models": {
+    "providers": {
+      "openrouter": {
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "api": "openai-completions",
+        "apiKey": "OPENROUTER_API_KEY",
+        "models": [
+          {
+            "id": "openrouter/free",
+            "name": "OpenRouter Free (auto-select)",
+            "reasoning": false,
+            "input": ["text"],
+            "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+            "contextWindow": 131072,
+            "maxTokens": 8192
+          },
+          {
+            "id": "meta-llama/llama-3.3-70b-instruct:free",
+            "name": "Llama 3.3 70B (Free)",
+            "reasoning": false,
+            "input": ["text"],
+            "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+            "contextWindow": 131072,
+            "maxTokens": 8192
+          },
+          {
+            "id": "deepseek/deepseek-r1:free",
+            "name": "DeepSeek R1 (Free)",
+            "reasoning": true,
+            "input": ["text"],
+            "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+            "contextWindow": 163840,
+            "maxTokens": 8192
+          },
+          {
+            "id": "deepseek/deepseek-chat-v3-0324",
+            "name": "DeepSeek V3 (Cheap)",
+            "reasoning": false,
+            "input": ["text"],
+            "cost": { "input": 0.27, "output": 1.1, "cacheRead": 0.07, "cacheWrite": 0.27 },
+            "contextWindow": 131072,
+            "maxTokens": 8192
+          },
+          {
+            "id": "anthropic/claude-sonnet-4",
+            "name": "Claude Sonnet 4 (Premium)",
+            "reasoning": false,
+            "input": ["text", "image"],
+            "cost": { "input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75 },
+            "contextWindow": 200000,
+            "maxTokens": 8192
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "openrouter/free",
+        "fallbacks": ["deepseek/deepseek-chat-v3-0324"]
+      },
+      "sandbox": {
+        "mode": "all",
+        "scope": "agent"
+      }
+    },
+    "list": [
+      {
+        "id": "youtube-research",
+        "name": "YouTube Research Bot",
+        "model": "openrouter/free",
+        "skills": ["youtube-research"],
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "profile": "minimal",
+          "deny": ["git_push", "npm_publish"]
+        }
+      },
+      {
+        "id": "email-manager",
+        "name": "Email Manager Bot",
+        "model": "deepseek/deepseek-chat-v3-0324",
+        "skills": ["email-management"],
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "profile": "minimal",
+          "deny": ["git_push", "npm_publish"],
+          "requireApproval": ["email_send"]
+        }
+      },
+      {
+        "id": "content-creator",
+        "name": "Content Creator Bot",
+        "model": "anthropic/claude-sonnet-4",
+        "skills": ["content-creation"],
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "deny": ["git_push", "npm_publish"]
+        }
+      },
+      {
+        "id": "competitor-analyst",
+        "name": "Competitor Analyst Bot",
+        "model": "openrouter/free",
+        "skills": ["competitor-analysis"],
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "profile": "minimal",
+          "deny": ["git_push", "npm_publish"]
+        }
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "agentId": "youtube-research",
+      "match": {
+        "channel": "telegram",
+        "peer": { "kind": "dm", "id": "youtube" }
+      }
+    },
+    {
+      "agentId": "email-manager",
+      "match": {
+        "channel": "telegram",
+        "peer": { "kind": "dm", "id": "email" }
+      }
+    },
+    {
+      "agentId": "content-creator",
+      "match": {
+        "channel": "telegram",
+        "peer": { "kind": "dm", "id": "content" }
+      }
+    },
+    {
+      "agentId": "competitor-analyst",
+      "match": {
+        "channel": "telegram",
+        "peer": { "kind": "dm", "id": "competitor" }
+      }
+    }
+  ],
+  "cron": {
+    "jobs": [
+      {
+        "id": "youtube-daily-research",
+        "name": "Daily YouTube Research",
+        "agentId": "youtube-research",
+        "enabled": true,
+        "schedule": { "kind": "cron", "expr": "0 8 * * *", "tz": "America/New_York" },
+        "sessionTarget": "isolated",
+        "wakeMode": "now",
+        "payload": {
+          "kind": "agentTurn",
+          "message": "Run your daily YouTube research routine. Search for trending topics in our niche, analyze top-performing videos from the last 24 hours, and report findings.",
+          "model": "openrouter/free",
+          "deliver": true,
+          "channel": "telegram"
+        }
+      },
+      {
+        "id": "competitor-weekly-analysis",
+        "name": "Weekly Competitor Analysis",
+        "agentId": "competitor-analyst",
+        "enabled": true,
+        "schedule": { "kind": "cron", "expr": "0 9 * * 1", "tz": "America/New_York" },
+        "sessionTarget": "isolated",
+        "wakeMode": "now",
+        "payload": {
+          "kind": "agentTurn",
+          "message": "Run your weekly competitor analysis. Check competitor channels for new content, analyze their engagement metrics, identify trends and opportunities, and compile a report.",
+          "model": "openrouter/free",
+          "deliver": true,
+          "channel": "telegram"
+        }
+      }
+    ]
+  },
+  "hooks": {
+    "enabled": true,
+    "defaultSessionKey": "hook:ingress",
+    "allowRequestSessionKey": false,
+    "gmail": {
+      "model": "deepseek/deepseek-chat-v3-0324"
+    },
+    "mappings": [
+      {
+        "id": "gmail-to-email-manager",
+        "match": { "source": "gmail" },
+        "action": "agent",
+        "agentId": "email-manager",
+        "sessionKey": "hook:gmail",
+        "deliver": true,
+        "channel": "telegram"
+      }
+    ]
+  },
+  "approvals": {
+    "exec": {
+      "enabled": true,
+      "mode": "both",
+      "agentFilter": ["email-manager", "content-creator"],
+      "targets": [
+        {
+          "channel": "telegram",
+          "to": ""
+        }
+      ]
+    }
+  },
+  "gateway": {
+    "bind": "loopback",
+    "auth": {
+      "mode": "token"
+    }
+  },
+  "tools": {
+    "deny": ["rm -rf /", "mkfs", "dd if=", "shutdown", "reboot"],
+    "elevated": {
+      "enabled": false
+    },
+    "web": {
+      "search": {
+        "enabled": true
+      },
+      "fetch": {
+        "enabled": true
+      }
+    }
+  },
+  "plugins": {
+    "entries": {
+      "memory-postgres": {
+        "enabled": true
+      }
+    }
+  },
+  "memory": {
+    "enabled": true
+  }
+}
